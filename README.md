@@ -58,3 +58,19 @@ func main() {
 }
 
 ```
+
+## Reading from a stream ##
+
+Use `NewReader` for uncompressed data from any `io.Reader`. For example, to
+read the first record from standard input:
+
+```go
+mpcReader := gompcreader.NewReader(os.Stdin)
+planet, err := mpcReader.ReadEntry()
+if err != nil {
+    log.Fatal(err)
+}
+fmt.Println(planet.ReadableDesignation)
+```
+
+The caller owns the input stream. Calling `mpcReader.Close()` leaves it open.

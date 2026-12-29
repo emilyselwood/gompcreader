@@ -13,15 +13,14 @@ This can handle both the gzipped and uncompressed versions of the files. If you
 need speed and don't care about space use the uncompressed versions.
 
 To read a file first construct a MpcReader using the NewMpcReader(string) function.
-This requires the path to a file.
+For an uncompressed stream, use NewReader with an io.Reader.
 
 Each record is read using the ReadEntry() function. Note this may consume more
 than one line from the file if the next line is not the correct length. These
 are usually the comments at the top of the file or the blank section sperators.
 When you get to the end of the file this will return io.EOF.
 
-Finaly when you are done with the reader you should Close() it. This should
-normally be defered.
+When reading from a file, defer Close() after opening it successfully.
 */
 package gompcreader
 
@@ -109,10 +108,15 @@ func NewMpcReader(filePath string) (*MpcReader, error) {
 
 }
 
+// NewReader reads uncompressed Minor Planet Center data from r.
+// The caller is responsible for closing r if necessary.
+func NewReader(r io.Reader) *MpcReader {
+	return &MpcReader{s: bufio.NewScanner(r)}
+}
+
 /*
-MpcReader is a simple data structure to keep track of readers and scanners for
-reading the requested file. Should be constructed using NewMpcReader(string) and
-closed using Close() before disposal.
+MpcReader reads minor planet records from a file or stream.
+Use NewMpcReader for a file path or NewReader for an io.Reader.
 */
 type MpcReader struct {
 	f *os.File
@@ -137,15 +141,16 @@ func (reader *MpcReader) ReadEntry() (*MinorPlanet, error) {
 }
 
 /*
-Close the reader down. This will clean up the open file handle.
-
-This should be defered just after NewMpcReader has been called
+Close releases the file opened by NewMpcReader. It does nothing for a reader
+created by NewReader.
 */
 func (reader *MpcReader) Close() {
 	if reader.g != nil {
 		reader.g.Close()
 	}
-	reader.f.Close()
+	if reader.f != nil {
+		reader.f.Close()
+	}
 }
 
 /*
@@ -280,7 +285,7 @@ Then convert the result to an int
 */
 func readArcLength(buffer string) (int64, error) {
 	s := readString(buffer)
-	if s[4] == '-' {
+	if len(s) > 4 && s[4] == '-' {
 		return 0, nil
 	}
 	np := strings.SplitN(s, " ", 2)
