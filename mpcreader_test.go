@@ -2,6 +2,8 @@ package gompcreader
 
 import (
 	"fmt"
+	"io"
+	"strings"
 	"testing"
 	"time"
 
@@ -324,9 +326,33 @@ func TestConvertCeres(t *testing.T) {
 		result.YearOfLastObservation)
 }
 
+const t3s5154 = "T3S5154 17.1   0.15 J77AO  17.78418  247.82110  104.38071    9.61380  0.2757131  0.18128053   3.0919701    MPC 12559     8   1    6 days              Bardwell   2000          5154 T-3           19771017"
+
+func TestNewReader(t *testing.T) {
+	reader := NewReader(strings.NewReader("header\n" + t3s5154))
+	defer reader.Close()
+
+	planet, err := reader.ReadEntry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	assert.Equal(t, "5154 T-3", planet.ID)
+
+	_, err = reader.ReadEntry()
+	assert.Equal(t, io.EOF, err)
+}
+
+func TestNewReaderBlankArcLength(t *testing.T) {
+	entry := strings.Replace(t3s5154, "6 days", "      ", 1)
+	reader := NewReader(strings.NewReader(entry))
+	defer reader.Close()
+
+	_, err := reader.ReadEntry()
+	assert.EqualError(t, err, "Arc length didn't have enough parts")
+}
+
 func TestConvertT3S5154(t *testing.T) {
-	var entry = "T3S5154 17.1   0.15 J77AO  17.78418  247.82110  104.38071    9.61380  0.2757131  0.18128053   3.0919701    MPC 12559     8   1    6 days              Bardwell   2000          5154 T-3           19771017"
-	var result, err = convertToMinorPlanet(entry)
+	var result, err = convertToMinorPlanet(t3s5154)
 	if err != nil {
 		t.Fatalf("convertToMinorPlanet returned an error %s", err)
 	}
